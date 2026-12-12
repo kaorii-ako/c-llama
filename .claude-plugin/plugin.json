@@ -1,6 +1,6 @@
 {
   "name": "c-llama",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Delegate subagent-style exploration, summaries and patch drafts to a local llama.cpp model to cut Claude token usage",
   "author": {
     "name": "kaorii-ako"

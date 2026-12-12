@@ -1,6 +1,6 @@
 [project]
 name = "c-llama"
-version = "0.1.0"
+version = "0.2.0"
 description = "Delegate Claude Code subagent-style work to a local llama.cpp model"
 requires-python = ">=3.12"
 dependencies = ["fastmcp>=2.12", "httpx>=0.27"]

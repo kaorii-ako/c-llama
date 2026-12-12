@@ -156,20 +156,49 @@ def test_status_offline(monkeypatch):
     assert s["reachable"] is False and "error" in s
 
 
-def test_draft_patch(fake, repo):
-    good = "```diff\ndiff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n@@ -1 +1 @@\n-hello\n+hello world\n```"
-    fake(reply(good))
-    out, _ = asyncio.run(agent.draft_patch("greet the world", ["README.md"], root=repo))
-    assert "git apply --check: OK" in out
+GOOD = "```diff\ndiff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n@@ -1 +1 @@\n-hello\n+hello world\n```"
+BAD = GOOD.replace("-hello", "-goodbye")
+
+
+def patch_id(out):
+    return out.split()[1]
+
+
+def test_draft_patch_review_loop_and_apply(fake, repo):
+    f = fake(reply(GOOD), reply(GOOD.replace("hello world", "hello there")))
+    out, _ = asyncio.run(agent.draft_patch("greet", ["README.md"], root=repo))
+    assert "git apply --check: OK" in out and "(attempts: 1)" in out
     assert (repo / "README.md").read_text() == "hello\n"
-    fake(reply(good.replace("-hello", "-goodbye")))
-    out, _ = asyncio.run(agent.draft_patch("x", ["README.md"], root=repo))
-    assert "git apply --check: FAILED" in out
-    fake(reply("I cannot do that"))
-    out, _ = asyncio.run(agent.draft_patch("x", ["README.md"], root=repo))
-    assert out.startswith("No diff returned")
+    pid = patch_id(out)
+    out, _ = asyncio.run(agent.draft_patch("", feedback="say there, not world", patch_id=pid))
+    assert "+hello there" in out and patch_id(out) == pid
+    assert "say there, not world" in f.requests[1]["messages"][-1]["content"]
+    assert f.requests[1]["messages"][2]["role"] == "assistant"
+    assert agent.apply_patch(pid) == f"Applied {pid}: README.md"
+    assert (repo / "README.md").read_text() == "hello there\n"
+    assert agent.apply_patch(pid).startswith("No applicable patch")
+
+
+def test_draft_patch_self_repair(fake, repo):
+    f = fake(reply(BAD), reply("sorry"), reply(GOOD))
+    out, acc = asyncio.run(agent.draft_patch("greet", ["README.md"], root=repo))
+    assert "git apply --check: OK" in out and "(attempts: 3)" in out
+    assert "does not apply" in f.requests[1]["messages"][-1]["content"]
+    assert acc["prompt_tokens"] == 300
+    fake(reply(BAD))
+    out, _ = asyncio.run(agent.draft_patch("greet", ["README.md"], root=repo))
+    assert "FAILED" in out and agent.apply_patch(patch_id(out)).startswith("No applicable patch")
+
+
+def test_draft_patch_sandbox(fake, repo):
     with pytest.raises(tools.SandboxError):
         asyncio.run(agent.draft_patch("x", ["../secret.txt"], root=repo))
+    with pytest.raises(ValueError):
+        asyncio.run(agent.draft_patch("x", patch_id="nope"))
+    agent.SESSIONS["evil"] = {"root": str(repo), "diff": "--- a/../secret.txt\n+++ b/../secret.txt\n@@ -1 +1 @@\n-TOKEN=hunter2\n+pwned\n"}
+    with pytest.raises(tools.SandboxError):
+        agent.apply_patch("evil")
+    assert (repo.parent / "secret.txt").read_text() == "TOKEN=hunter2\n"
 
 
 def test_usage_log_and_stats(fake, tmp_path):

@@ -37,9 +37,18 @@ async def explore(question: str, paths: list[str] | None = None) -> str:
 
 
 @mcp.tool()
-async def draft_patch(task: str, paths: list[str]) -> str:
-    """Local model drafts a unified diff for task over the given files. Never writes files; reports whether git apply --check passes."""
-    return await logged("draft_patch", agent.draft_patch(task, paths))
+async def draft_patch(task: str, paths: list[str] | None = None, feedback: str = "", patch_id: str = "") -> str:
+    """Local model drafts a unified diff for task over the given files and self-repairs until git apply --check passes. Returns a patch_id. To revise, call again with patch_id and feedback (no need to resend the diff). Writes nothing."""
+    return await logged("draft_patch", agent.draft_patch(task, paths, feedback=feedback, patch_id=patch_id))
+
+
+@mcp.tool()
+def apply_patch(patch_id: str) -> str:
+    """Apply a reviewed draft_patch result to the working tree with git apply. Only call after you have read and approved the diff."""
+    try:
+        return agent.apply_patch(patch_id)
+    except (ValueError, OSError) as e:
+        return f"c-llama apply_patch refused: {e}"
 
 
 def main():

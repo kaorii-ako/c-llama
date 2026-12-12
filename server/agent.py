@@ -151,21 +151,65 @@ def check_diff(diff, root):
     return r.returncode == 0, (r.stderr or r.stdout).strip()
 
 
-async def draft_patch(task, paths, root=None):
-    root = root or repo_root()
-    files = []
-    for p in paths:
-        f = resolve(root, p)
-        files.append(f"=== {p} ===\n{f.read_text(errors='replace')}")
-    ctx = await llama.n_ctx()
-    user = "\n\n".join(files) + f"\n\nTask: {task}"
-    resp = await llama.chat([{"role": "system", "content": PATCH_SYSTEM}, {"role": "user", "content": user}],
-                            max_tokens=max(min(ctx // 2, 4096), 512))
+SESSIONS = {}
+MAX_SESSIONS = 20
+REPAIRS = 2
+
+
+def diff_paths(diff):
+    return sorted({m for m in re.findall(r"^(?:---|\+\+\+) (?:[ab]/)?(\S+)", diff, re.M) if m != "/dev/null"})
+
+
+async def draft_patch(task, paths=None, root=None, feedback="", patch_id=""):
+    if patch_id:
+        s = SESSIONS.get(patch_id)
+        if s is None:
+            raise ValueError(f"unknown patch_id {patch_id} (server restarted?); call draft_patch again without patch_id")
+        root = s["root"]
+        s["messages"].append({"role": "user", "content": f"Reviewer feedback:\n{feedback or task}\n\nReturn the full corrected unified diff against the ORIGINAL files. Diff only."})
+    else:
+        root = root or repo_root()
+        if not paths:
+            raise ValueError("paths is required for a new patch")
+        files = [f"=== {p} ===\n{resolve(root, p).read_text(errors='replace')}" for p in paths]
+        s = {"root": root, "messages": [{"role": "system", "content": PATCH_SYSTEM}, {"role": "user", "content": "\n\n".join(files) + f"\n\nTask: {task}"}]}
+        patch_id = os.urandom(4).hex()
+    max_tokens = max(min(await llama.n_ctx() // 2, 4096), 512)
     acc = {"prompt_tokens": 0, "completion_tokens": 0}
-    usage_of(resp, acc)
-    diff = extract_diff(content(resp))
-    if not diff:
-        return "No diff returned by the local model. git apply --check: not run.", acc
+    diff, ok, detail = "", False, ""
+    for attempt in range(REPAIRS + 1):
+        resp = await llama.chat(s["messages"], max_tokens=max_tokens)
+        usage_of(resp, acc)
+        text = content(resp)
+        s["messages"].append({"role": "assistant", "content": text})
+        diff = extract_diff(text)
+        ok, detail = check_diff(diff, root) if diff else (False, "no unified diff in the reply")
+        if ok:
+            break
+        s["messages"].append({"role": "user", "content": f"That patch does not apply:\n{detail}\nReturn the full corrected unified diff only."})
+    s["diff"] = diff if ok else None
+    SESSIONS[patch_id] = s
+    while len(SESSIONS) > MAX_SESSIONS:
+        SESSIONS.pop(next(iter(SESSIONS)))
+    head = f"patch_id: {patch_id} (attempts: {attempt + 1})"
+    if not ok:
+        return f"{head}\ngit apply --check: FAILED\n{detail}\n\n{diff}\nSend feedback with draft_patch(patch_id=..., feedback=...) or write the change yourself.", acc
+    return (f"{head}\ngit apply --check: OK\n\n{diff}\n"
+            f"Nothing written yet. Review it, then apply_patch(patch_id) or draft_patch(patch_id=..., feedback=...)."), acc
+
+
+def apply_patch(patch_id):
+    s = SESSIONS.get(patch_id)
+    if s is None or not s.get("diff"):
+        return f"No applicable patch for {patch_id}. Draft or fix it first."
+    root, diff = s["root"], s["diff"]
+    for p in diff_paths(diff):
+        resolve(root, p)
     ok, detail = check_diff(diff, root)
-    verdict = "git apply --check: OK" if ok else f"git apply --check: FAILED\n{detail}"
-    return f"{diff}\n{verdict}\nNothing was written. Review, then apply with git apply or your own edits.", acc
+    if not ok:
+        return f"Patch {patch_id} no longer applies (files changed?):\n{detail}"
+    r = subprocess.run(["git", "apply", "-"], input=diff, cwd=root, capture_output=True, text=True, timeout=30)
+    if r.returncode:
+        return f"git apply failed:\n{r.stderr.strip()}"
+    SESSIONS.pop(patch_id)
+    return f"Applied {patch_id}: {', '.join(diff_paths(diff))}"

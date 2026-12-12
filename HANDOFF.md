@@ -48,6 +48,14 @@ The project was renamed from the prompt's "deshi" to **c-llama**. The env vars c
 - The MCP server is now declared inline in `plugin.json`, and the root `.mcp.json` has been deleted. Reason: the root `.mcp.json` was also loaded as a *project* MCP server when running Claude inside this repo, where `${CLAUDE_PLUGIN_ROOT}` is unset, so it showed CONNECTION_CLOSED. The prompt's layout is overridden here because the docs allow an inline `mcpServers`.
 - Added an MIT LICENSE. Public install: `claude plugin marketplace add kaorii-ako/c-llama`, then `claude plugin install c-llama@c-llama`.
 
+## v0.2.0: local coder loop (2026-12-12)
+
+- **Change of design:** the user asked for subagents that code. `draft_patch` now keeps a session: it returns a `patch_id`, and a revision with `patch_id` + `feedback` sends only the feedback, never the diff again.
+- **Self-repair:** up to 2 retries happen inside c-llama when `git apply --check` fails, so Claude never sees those failed tries.
+- **Writing files:** the new `apply_patch(patch_id)` writes the patch. This is the only thing in c-llama that writes. It re-checks the patch, refuses any path that resolves outside the repo (symlinks included), and then runs `git apply`, which itself refuses paths outside the working area. It applies only a diff that passed the check.
+- **Subagent:** the new `agents/local-coder.md` is the reviewer subagent: draft → review → feedback (max 3 rounds) → apply → run tests → reply in at most 5 lines. It inherits the session model.
+- **Ceiling:** sessions live in memory (last 20). A server restart loses them, and the error says to draft again.
+
 ## Known ceilings
 
 - Token counts are estimated as chars/4. Upgrade path: llama-server `/tokenize`, if the caps turn out to be off.

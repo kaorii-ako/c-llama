@@ -57,7 +57,19 @@ The plugin installs at user scope, so it works in every project. Restart Claude 
 - `status()`: whether the server is reachable, the loaded model, context size and slots.
 - `ask(prompt, context="")`: one completion. Use it to digest big logs and outputs.
 - `explore(question, paths=[])`: a read-only agent loop (`read_file`, `grep`, `glob`, `list_dir`) locked to the repo root, with symlinks resolved. It returns `file:line` findings plus a confidence note.
-- `draft_patch(task, paths)`: asks for a unified diff and runs `git apply --check` on it. It never writes files.
+- `draft_patch(task, paths, feedback="", patch_id="")`: the local model writes a unified diff and retries up to 2 times on its own until `git apply --check` passes. It returns a `patch_id`. Send `patch_id` + `feedback` to get a revision without resending the diff.
+- `apply_patch(patch_id)`: applies a reviewed patch with `git apply`. Paths outside the repo are refused.
+
+### local-coder subagent
+
+Ask Claude to "use local-coder to ...". The flow:
+
+1. The local model writes the code.
+2. The Claude subagent reviews it and sends feedback, up to 3 rounds.
+3. The subagent applies the patch and runs your tests.
+4. Your main conversation gets a summary of at most 5 lines.
+
+Claude spends tokens only on reviewing, not on typing code.
 
 Commands: `/c-llama:status` and `/c-llama:stats`. The skill `delegate-local` tells Claude when to delegate. On startup, a SessionStart hook warns you once if the server is down.
 
