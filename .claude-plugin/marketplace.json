@@ -1,0 +1,12 @@
+{
+  "name": "c-llama",
+  "description": "Local marketplace for the c-llama plugin",
+  "owner": { "name": "kaorii-ako" },
+  "plugins": [
+    {
+      "name": "c-llama",
+      "source": "./",
+      "description": "Delegate work to a local llama.cpp model over MCP"
+    }
+  ]
+}

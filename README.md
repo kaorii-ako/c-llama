@@ -1,0 +1,53 @@
+# c-llama
+
+A Claude Code plugin that hands subagent-style work to a local llama.cpp model (`llama-server`, OpenAI-compatible API) so you spend fewer Claude tokens. Claude Code's own subagents only run Anthropic models, so c-llama does the delegation through a bundled MCP server.
+
+c-llama never starts or manages `llama-server`. You run it yourself.
+
+## Requirements
+
+- [uv](https://docs.astral.sh/uv/) on PATH. Python 3.12 gets fetched by uv if you don't have it.
+- `llama-server` running with tool calling turned on (`--jinja`; recent builds have it on by default):
+
+```sh
+llama-server -m model.gguf --jinja -c 65536 -np 2 -ngl 99 --port 8080
+```
+
+`-np` sets the number of parallel slots, and concurrent `explore` calls run in parallel up to that number. `-c` is the total context; each slot gets `c / np`.
+
+## Install
+
+```sh
+git clone https://github.com/kaorii-ako/c-llama && cd c-llama
+claude plugin marketplace add ./
+claude plugin install c-llama@c-llama
+```
+
+Restart Claude Code after installing. The first MCP start creates a venv under the plugin data directory.
+
+## Config (environment)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `LLAMA_URL` | `http://127.0.0.1:8080` | llama-server base URL |
+| `CLLAMA_MODEL` | unset | `model` field sent with requests (only matters for router setups) |
+| `CLLAMA_MAX_ITERS` | `12` | explore tool-loop iterations |
+| `CLLAMA_MAX_REPORT_TOKENS` | `800` | cap on the text returned to Claude |
+| `CLLAMA_TIMEOUT_S` | `180` | wall time per call |
+| `CLLAMA_THINK` | unset | `1` turns thinking on for reasoning models (off by default because thinking can use up the token budget) |
+| `CLLAMA_HOME` | `~/.c-llama` | where `usage.jsonl` is written |
+
+## Tools
+
+- `status()`: whether the server is reachable, the loaded model, context size and slots.
+- `ask(prompt, context="")`: one completion. Use it to digest big logs and outputs.
+- `explore(question, paths=[])`: a read-only agent loop (`read_file`, `grep`, `glob`, `list_dir`) locked to the repo root, with symlinks resolved. It returns `file:line` findings plus a confidence note.
+- `draft_patch(task, paths)`: asks for a unified diff and runs `git apply --check` on it. It never writes files.
+
+Commands: `/c-llama:status` and `/c-llama:stats`. The skill `delegate-local` tells Claude when to delegate. On startup, a SessionStart hook warns you once if the server is down.
+
+## Develop
+
+```sh
+make check   # pytest + claude plugin validate
+```
