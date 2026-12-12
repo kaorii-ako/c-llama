@@ -17,7 +17,7 @@ The project was renamed from the prompt's "deshi" to **c-llama**. The env vars c
 - **P0**: done. Skeleton, `status`, `ask`, SessionStart hook, local marketplace. Ran `tools/list` and `tools/call status` over stdio against the real entrypoint.
 - **P1**: done. Explore loop with the sandbox and caps on iterations, wall time and per-step tokens. When the context budget (70% of slot `n_ctx`) is exceeded, the oldest tool results are trimmed first. Live runs on a temporary `llama-server` with Qwen3.5-9B-Q4_K_M, `-np 2`, 32k context per slot:
   - This repo: 6 iterations, 14.7k local prompt tokens, a 280-token report, 44 s. The cited lines were correct.
-  - `~/projects/Tandem`: 5 iterations, 46.3k local prompt tokens, a 261-token report, 33 s. I spot-checked the cited lines (`config.py:41` and `local.py:56-57`) and both were correct.
+  - A real ~170-file Python repo: 5 iterations, 46.3k local prompt tokens, a 261-token report, 33 s. Two cited lines spot-checked, both correct.
 - **P2**: done. Skill, usage logging and `/c-llama:stats`. `stats` runs `server/usage.py` with plain `python3` (stdlib only, no venv).
 - **P3**: done. `draft_patch` took 106 prompt tokens and produced a README patch that passed `git apply --check`. Nothing is written.
 - **P4**: done with no new code. FastMCP already handles concurrent tool calls, and llama-server queues requests beyond its slots. Measured results:
