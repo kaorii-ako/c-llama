@@ -43,6 +43,11 @@ The project was renamed from the prompt's "deshi" to **c-llama**. The env vars c
   - Re-verified live.
 - **`vk::DeviceLostError` on Vulkan1 (RTX 5060 through Vulkan, laptop)** during back-to-back load tests. This was the Tobari-built llama-server's Vulkan backend. The NVIDIA Vulkan device then disappeared from `--list-devices`, so the rest of the testing ran on the 610M iGPU. This is not a c-llama bug. A reboot probably brings the device back, and a CUDA build of llama-server is safer on the 5060.
 
+## Distribution (2026-12-12)
+
+- The MCP server is now declared inline in `plugin.json`, and the root `.mcp.json` has been deleted. Reason: the root `.mcp.json` was also loaded as a *project* MCP server when running Claude inside this repo, where `${CLAUDE_PLUGIN_ROOT}` is unset, so it showed CONNECTION_CLOSED. The prompt's layout is overridden here because the docs allow an inline `mcpServers`.
+- Added an MIT LICENSE. Public install: `claude plugin marketplace add kaorii-ako/c-llama`, then `claude plugin install c-llama@c-llama`.
+
 ## Known ceilings
 
 - Token counts are estimated as chars/4. Upgrade path: llama-server `/tokenize`, if the caps turn out to be off.
@@ -50,7 +55,6 @@ The project was renamed from the prompt's "deshi" to **c-llama**. The env vars c
 - `walk` skips `.git`, `node_modules`, venvs, `dist`, `build` and `target`. Nothing reads `.gitignore`.
 - Trimming replaces whole old tool results. It does no summarizing.
 - When an explore call fails, its usage is logged with 0 tokens, because partial token counts are not carried out of the loop.
-- When you run `claude` inside this repo, its own `.mcp.json` also shows up as a project MCP server waiting for approval. Decline it, because the plugin already provides the server.
 
 ## Next
 

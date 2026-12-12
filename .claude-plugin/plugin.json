@@ -2,7 +2,31 @@
   "name": "c-llama",
   "version": "0.1.0",
   "description": "Delegate subagent-style exploration, summaries and patch drafts to a local llama.cpp model to cut Claude token usage",
-  "author": { "name": "kaorii-ako" },
+  "author": {
+    "name": "kaorii-ako"
+  },
   "repository": "https://github.com/kaorii-ako/c-llama",
-  "keywords": ["llama.cpp", "local-llm", "mcp", "delegation"]
+  "keywords": [
+    "llama.cpp",
+    "local-llm",
+    "mcp",
+    "delegation"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/kaorii-ako/c-llama",
+  "mcpServers": {
+    "c-llama": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--quiet",
+        "--project",
+        "${CLAUDE_PLUGIN_ROOT}",
+        "c-llama"
+      ],
+      "env": {
+        "UV_PROJECT_ENVIRONMENT": "${CLAUDE_PLUGIN_DATA}/venv"
+      }
+    }
+  }
 }

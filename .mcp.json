@@ -1,9 +1,0 @@
-{
-  "mcpServers": {
-    "c-llama": {
-      "command": "uv",
-      "args": ["run", "--quiet", "--project", "${CLAUDE_PLUGIN_ROOT}", "c-llama"],
-      "env": { "UV_PROJECT_ENVIRONMENT": "${CLAUDE_PLUGIN_DATA}/venv" }
-    }
-  }
-}

@@ -17,13 +17,28 @@ llama-server -m model.gguf --jinja -c 65536 -np 2 -ngl 99 --port 8080
 
 ## Install
 
+From GitHub (anyone):
+
+```sh
+claude plugin marketplace add kaorii-ako/c-llama
+claude plugin install c-llama@c-llama
+```
+
+From a local clone (development):
+
 ```sh
 git clone https://github.com/kaorii-ako/c-llama && cd c-llama
 claude plugin marketplace add ./
 claude plugin install c-llama@c-llama
 ```
 
-Restart Claude Code after installing. The first MCP start creates a venv under the plugin data directory.
+The plugin installs at user scope, so it works in every project. Restart Claude Code afterwards. The first start builds a venv in the plugin data dir, which takes a few seconds. Then run `/c-llama:status` to check the connection.
+
+## Usage tips
+
+- Big-context MoE setups work well, e.g. `llama-server -hf <model> -ngl 99 --n-cpu-moe 24 -fa on --jinja -c 262144`. Each slot gets `c / np` tokens of context, and `status` shows the per-slot value.
+- Thinking models run with thinking off by default to save time and tokens. Set `CLLAMA_THINK=1` in the environment Claude Code is launched from to turn it on.
+- Check what you've saved with `/c-llama:stats`.
 
 ## Config (environment)
 
