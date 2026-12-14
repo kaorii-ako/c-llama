@@ -248,3 +248,13 @@ def test_ask_truncated_to_report_cap(fake, monkeypatch):
     fake(reply("\n".join(f"line {i} with some words" for i in range(200))))
     text, _ = asyncio.run(agent.ask("q"))
     assert llama.tokens(text) <= 55 and text.endswith("[truncated]")
+
+
+def test_draft_patch_miscounted_hunk_header(fake, repo):
+    # local models often get the @@ counts wrong; the body is still correct
+    miscounted = "diff --git a/src/app.py b/src/app.py\n--- a/src/app.py\n+++ b/src/app.py\n@@ -1,2 +1,2 @@\n import os\n \n def main():\n+    \"\"\"Entry point.\"\"\"\n     return os.getcwd()\n"
+    fake(reply(miscounted))
+    out, _ = asyncio.run(agent.draft_patch("docstring", ["src/app.py"], root=repo))
+    assert "git apply --check: OK" in out and "(attempts: 1)" in out
+    assert agent.apply_patch(patch_id(out)).startswith("Applied")
+    assert '"""Entry point."""' in (repo / "src" / "app.py").read_text()

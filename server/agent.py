@@ -146,8 +146,9 @@ def extract_diff(text):
     return text[m.start():].rstrip() + "\n" if m else ""
 
 
+# --recount: local models write correct hunk bodies but miscount the @@ line counts.
 def check_diff(diff, root):
-    r = subprocess.run(["git", "apply", "--check", "-"], input=diff, cwd=root, capture_output=True, text=True, timeout=30)
+    r = subprocess.run(["git", "apply", "--recount", "--check", "-"], input=diff, cwd=root, capture_output=True, text=True, timeout=30)
     return r.returncode == 0, (r.stderr or r.stdout).strip()
 
 
@@ -208,7 +209,7 @@ def apply_patch(patch_id):
     ok, detail = check_diff(diff, root)
     if not ok:
         return f"Patch {patch_id} no longer applies (files changed?):\n{detail}"
-    r = subprocess.run(["git", "apply", "-"], input=diff, cwd=root, capture_output=True, text=True, timeout=30)
+    r = subprocess.run(["git", "apply", "--recount", "-"], input=diff, cwd=root, capture_output=True, text=True, timeout=30)
     if r.returncode:
         return f"git apply failed:\n{r.stderr.strip()}"
     SESSIONS.pop(patch_id)
